@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NullTunnel
+GenericName=Local Traffic Sanitizer
+Comment=Proxy local de privacidade — higieniza cabeçalhos e bloqueia telemetria
+Keywords=security;privacy;proxy;socks5;sanitizer;tunnel;
+Exec=nulltunnel-gui
+Icon=nulltunnel
+Terminal=false
+Categories=System;Security;Network;
+StartupNotify=true

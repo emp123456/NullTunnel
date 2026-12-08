@@ -1,0 +1,18 @@
+[Unit]
+Description=NullTunnel — Local Traffic Sanitizer & Privacy Proxy
+Documentation=file://@APP@/README.md
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=@NODE@ @APP@/engine/cli.js daemon --dir %h/.nulltunnel --port 3978 --proxy-port 9050
+Restart=on-failure
+RestartSec=3
+# NOTA IMPORTANTE: nenhuma opção de sandbox que crie mount namespace
+# (PrivateTmp, ProtectSystem, ReadWritePaths, PrivateMounts…) pode ser usada.
+# Um mount namespace novo faz o readlink de /proc/<pid>/fd de OUTROS processos
+# falhar com EACCES, quebrando a identificação do processo de origem (regras
+# por app, rota Tor, App Firewall). O daemon precisa ler /proc por design.
+
+[Install]
+WantedBy=default.target

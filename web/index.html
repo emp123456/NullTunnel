@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>NullTunnel — Local Traffic Sanitizer &amp; Privacy Proxy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23A78BFA' d='M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z'/%3E%3Ccircle cx='12' cy='12' r='3.2' fill='none' stroke='%2309090b' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <!-- Barra de título nativa (Electron). Sem o bridge (navegador), fica oculta. -->
+  <div id="nativeBar" class="native-bar" hidden>
+    <div class="native-brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 2 4 5v6c0 5.3 3.4 9.7 8 11 4.6-1.3 8-5.7 8-11V5l-8-3z"/>
+        <circle cx="12" cy="11.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.4" d="M9.8 16.5h4.4M12 16.5V14"/>
+      </svg>
+      <span class="native-brand-name">NullTunnel</span>
+      <span class="native-brand-sub">traffic sanitizer · proxy local</span>
+    </div>
+    <div class="native-controls">
+      <button class="native-ctl" id="navMin" aria-label="Minimizar" title="Minimizar">
+        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12h14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+      <button class="native-ctl" id="navMax" aria-label="Maximizar" title="Maximizar">
+        <svg viewBox="0 0 24 24" width="12" height="12"><rect x="5.5" y="5.5" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>
+      </button>
+      <button class="native-ctl native-close" id="navClose" aria-label="Fechar" title="Fechar para a bandeja (proxy continua ativo)">
+        <svg viewBox="0 0 24 24" width="13" height="13"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="app-bg" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ============ Sidebar ============ -->
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 2 4 5v6c0 5.3 3.4 9.7 8 11 4.6-1.3 8-5.7 8-11V5l-8-3z"/>
+          <circle cx="12" cy="11.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path fill="none" stroke="currentColor" stroke-width="1.4" d="M9.8 16.5h4.4M12 16.5V14"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">NULL<span class="brand-accent">TUNNEL</span></span>
+          <span class="brand-sub">traffic sanitizer</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5.3 3.4 9.7 8 11 4.6-1.3 8-5.7 8-11V5l-8-3z"/><circle cx="12" cy="11.5" r="2.6"/><path d="M9.8 16.5h4.4M12 16.5V14"/></svg>
+          Traffic Matrix
+        </button>
+        <button class="nav-item" data-view="firewall">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4l1.4-1.4m10-10 1.4-1.4"/><circle cx="12" cy="12" r="3.2"/></svg>
+          App Firewall
+        </button>
+        <button class="nav-item" data-view="rules">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="12" r="2.6"/><circle cx="15" cy="18" r="2.6"/></svg>
+          Regras &amp; Filtros
+        </button>
+        <button class="nav-item" data-view="audit">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          Auditoria
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div id="tunnelStatus" class="tunnel-status">
+          <span class="shield-glow" aria-hidden="true"></span>
+          <div>
+            <div class="shield-label">TRAFFIC SANITIZER</div>
+            <div class="shield-value"><span id="statusState">ATIVO</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="daemon-box">
+        <div class="daemon-head">
+          <span class="live-dot"></span> DAEMON
+        </div>
+        <div class="daemon-grid">
+          <div class="daemon-cell"><span>CPU</span><b id="metricCpu">—</b></div>
+          <div class="daemon-cell"><span>RAM</span><b id="metricRam">—</b></div>
+          <div class="daemon-cell"><span>Uptime</span><b id="metricUptime">—</b></div>
+          <div class="daemon-cell"><span>Proxy</span><b id="metricProxy">—</b></div>
+        </div>
+        <div class="daemon-foot">v<span id="version">—</span> · <span id="dataDir">—</span></div>
+      </div>
+    </aside>
+
+    <!-- ============ Conteúdo ============ -->
+    <main class="main">
+
+      <!-- ------- Traffic Matrix ------- -->
+      <section id="view-dashboard" class="view active">
+        <div class="main-top">
+          <div class="main-title">
+            <h2>Traffic Matrix</h2>
+            <span class="live-badge"><span class="pulse-dot"></span> AO VIVO</span>
+          </div>
+          <div class="main-actions">
+            <div class="seg" id="egressSeg">
+              <button class="seg-btn" data-egress="refresh">↻ IP</button>
+            </div>
+            <label class="toggle-label"><input type="checkbox" id="sanitizeToggle" checked> Higienizar headers</label>
+          </div>
+        </div>
+
+        <div class="dashboard-body">
+          <div class="ring-wrap" id="ringWrap">
+            <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+              <defs>
+                <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#c4b5fd"/>
+                  <stop offset="0.55" stop-color="#a78bfa"/>
+                  <stop offset="1" stop-color="#7c3aed"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-track" cx="110" cy="110" r="96" />
+              <circle class="ring-fill" id="ringFill" cx="110" cy="110" r="96" />
+            </svg>
+            <div class="ring-core">
+              <div class="ring-state" id="ringState">ATIVO</div>
+              <div class="ring-title">NULLTUNNEL</div>
+              <div class="ring-sub" id="ringSub">TRAFFIC SANITIZED</div>
+            </div>
+          </div>
+
+          <div class="metrics">
+            <div class="stat-card">
+              <span class="stat-value" id="metricSanitized">0</span>
+              <span class="stat-label">Cabeçalhos sanitizados</span>
+              <span class="stat-hint">pacotes higienizados na sessão</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="metricBlocked">0</span>
+              <span class="stat-label">Telemetria bloqueada</span>
+              <span class="stat-hint">requisições de rastreamento neutralizadas</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="metricSaved">0 KB</span>
+              <span class="stat-label">Largura de banda economizada</span>
+              <span class="stat-hint">ao bloquear requisições de analíticos</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="metricEgress">—</span>
+              <span class="stat-label">Endereço de saída</span>
+              <span class="stat-hint" id="egressHint">IP público real</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Feed de conexões em tempo real</h2>
+            <span class="live-indicator"><span class="pulse-dot"></span> AO VIVO</span>
+          </div>
+          <div class="table-wrap">
+            <table class="feed-table">
+              <thead>
+                <tr>
+                  <th>Horário</th><th>Processo (PID)</th><th>Domínio de destino</th><th>Ação</th><th>Latência</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="feedBody">
+                <tr><td colspan="6" class="empty">Conectando ao stream de eventos…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ------- App Firewall ------- -->
+      <section id="view-firewall" class="view">
+        <div class="main-top">
+          <div class="main-title">
+            <h2>App Firewall</h2>
+            <span class="sub-title">regras por processo de origem — conexões reais passando pelo proxy</span>
+          </div>
+          <div class="main-actions">
+            <button id="refreshProcs" class="btn btn-ghost btn-sm">↻ Atualizar</button>
+          </div>
+        </div>
+        <div class="list">
+          <div class="card">
+            <div class="card-head">
+              <h2>Processos ativos</h2>
+              <span class="rule-count" id="procCount">0 processos</span>
+            </div>
+            <div id="procsList" class="procs-list">
+              <p class="empty">Nenhuma conexão registrada ainda — configure o proxy no sistema (127.0.0.1:9050) e navegue.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Controles rápidos por aplicação</h2></div>
+            <p class="field-hint" style="margin:0 0 12px">Cada toggle vale para o processo selecionado acima: <b class="dim">Limpar Cabeçalhos</b> higieniza a saída, <b class="dim">Bloquear Telemetria</b> filtra domínios de rastreamento, <b class="dim">Rota Tor</b> redireciona pela rede Tor (requer Tor instalado) e <b class="dim">Bloquear Totalmente</b> nega qualquer conexão de saída.</p>
+            <div class="firewall-actions" id="firewallActions">
+              <span class="faint">Selecione um processo na lista acima.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ------- Regras & Filtros ------- -->
+      <section id="view-rules" class="view">
+        <div class="main-top">
+          <div class="main-title"><h2>Regras &amp; Filtros</h2></div>
+        </div>
+        <div class="list">
+          <div class="card">
+            <div class="card-head"><h2>Higienização de cabeçalhos</h2></div>
+            <div class="toggles-col">
+              <button class="toggle on" data-opt="sanitize" data-label="Sanitização ativa">
+                <span class="toggle-body">
+                  <span class="toggle-label">Limpar cabeçalhos (Header Sanitizer)</span>
+                  <span class="toggle-desc">Normaliza User-Agent, remove X-Forwarded-For, Via, Client-Hints e Referer sensível</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle on" data-opt="block_telemetry" data-label="Bloqueio de telemetria ativo">
+                <span class="toggle-body">
+                  <span class="toggle-label">Bloquear telemetria (Telemetry Blocker)</span>
+                  <span class="toggle-desc">Filtra requisições a domínios conhecidos de coleta de dados (Microsoft, Google Analytics, Adobe, trackers…)</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle on" data-opt="strip_referer" data-label="Controle de Referer ativo">
+                <span class="toggle-body">
+                  <span class="toggle-label">Referer control</span>
+                  <span class="toggle-desc">Remove ou trunca o cabeçalho Referer para não revelar a página de origem</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle" data-opt="strip_etag" data-label="Remoção de ETag desativada">
+                <span class="toggle-body">
+                  <span class="toggle-label">Remover ETag persistente</span>
+                  <span class="toggle-desc">Elimina o cabeçalho ETag das respostas (rastreamento de sessão entre sites)</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Bloqueio de domínios</h2>
+              <span class="rule-count" id="domainCount">0 domínios</span>
+            </div>
+            <div id="domainsList" class="rules-list"></div>
+            <div class="form-row">
+              <input id="newDomain" class="input mono" type="text" placeholder="ex: telemetry.microsoft.com" spellcheck="false">
+              <button id="addDomain" class="btn btn-primary">+ Bloquear</button>
+            </div>
+            <p class="field-hint">A regra vale para o domínio e todos os subdomínios. O bloqueio acontece <b class="dim">antes</b> do socket abrir — a requisição nem sai da máquina.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Filtros customizados (regex)</h2>
+              <span class="rule-count" id="regexCount">0 padrões</span>
+            </div>
+            <div id="regexList" class="rules-list"></div>
+            <div class="form-row">
+              <input id="newRegex" class="input mono" type="text" placeholder="regex ex: ^.*(analytics|tracker)\.com$" spellcheck="false">
+              <button id="addRegex" class="btn btn-primary">+ Adicionar</button>
+            </div>
+            <p class="field-hint">Padrões de expressão regular aplicados ao domínio de destino (antes de conectar).</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Privacidade avançada</h2>
+              <span class="sub-title" style="font-size:11px">interceptação TLS, DNS seguro e silenciador de segundo plano</span>
+            </div>
+            <div class="toggles-col">
+              <button class="toggle" data-opt="ua_rotation" data-label="Rotação de User-Agent ativa">
+                <span class="toggle-body">
+                  <span class="toggle-label">Rotação de User-Agents</span>
+                  <span class="toggle-desc">Alterna entre assinaturas genéricas atualizadas de navegadores de privacidade (Firefox/Linux) a cada requisição</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle" data-opt="mitm" data-label="Interceptação TLS ativa">
+                <span class="toggle-body">
+                  <span class="toggle-label">Interceptação TLS (MITM) — reescrever HTTPS</span>
+                  <span class="toggle-desc">Inspeciona e higieniza cabeçalhos em conexões HTTPS. Exige instalar a CA raiz local no sistema (ver abaixo)</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <div id="mitmCaBox" class="mitm-ca-box" hidden>
+                <div class="mitm-ca-row">
+                  <span class="mitm-ca-status">CA raiz local gerada e pronta</span>
+                  <button id="mitmOpenDir" class="btn btn-ghost btn-sm">Abrir pasta</button>
+                </div>
+                <p class="field-hint" style="margin:8px 0 0">Instale a CA no sistema para o navegador confiar nos certificados:
+                  <code class="mono">sudo cp <span id="mitmCaPath">…</span> /usr/local/share/ca-certificates/nulltunnel.crt &amp;&amp; sudo update-ca-certificates</code></p>
+              </div>
+              <button class="toggle" data-opt="muter" data-label="Silenciador de segundo plano ativo">
+                <span class="toggle-body">
+                  <span class="toggle-label">Silenciador de conexões em segundo plano</span>
+                  <span class="toggle-desc">Bloqueia conexões iniciadas com a tela bloqueada ou por aplicações sem foco (loginctl + X11)</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle on" data-opt="notifications" data-label="Notificações desktop ativas">
+                <span class="toggle-body">
+                  <span class="toggle-label">Notificações desktop (Dead Switch)</span>
+                  <span class="toggle-desc">Avisa via notify-send quando uma conexão suspeita é negada ou telemetria é bloqueada</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+              <button class="toggle" data-opt="transparent" data-label="Modo transparente ativo">
+                <span class="toggle-body">
+                  <span class="toggle-label">Modo transparente (TUN / iptables)</span>
+                  <span class="toggle-desc">Redireciona todo o tráfego da máquina pelo NullTunnel sem configurar proxy por aplicativo (requer root — ver install/nulltunnel-tun.sh)</span>
+                </span>
+                <span class="toggle-switch"><span class="toggle-knob"></span></span>
+              </button>
+            </div>
+            <div class="form-row" style="margin-top:14px;align-items:center;gap:10px">
+              <span class="field-hint" style="margin:0">DNS seguro (DoH/DoT):</span>
+              <select id="dohSelect" class="input mono" style="width:auto">
+                <option value="off">off — DNS do sistema</option>
+                <option value="quad9-doh">Quad9 — DoH (TLS via HTTP/2)</option>
+                <option value="mullvad-doh">Mullvad — DoH</option>
+                <option value="quad9-dot">Quad9 — DoT (porta 853)</option>
+                <option value="mullvad-dot">Mullvad — DoT</option>
+              </select>
+              <span class="field-hint" id="dohStats" style="margin:0"></span>
+            </div>
+            <p class="field-hint" style="margin:10px 0 0">Com DoH/DoT as consultas DNS saem cifradas (Quad9/Mullvad com verificação DNSSEC) — sua operadora não vê os domínios que você acessa. O bloqueio de telemetria por domínio continua funcionando <b class="dim">antes</b> da consulta.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ------- Auditoria ------- -->
+      <section id="view-audit" class="view">
+        <div class="main-top">
+          <div class="main-title">
+            <h2>Auditoria</h2>
+            <span class="sub-title">log selado em hash-chain (à prova de adulteração)</span>
+          </div>
+          <div class="main-actions">
+            <button id="auditVerify" class="btn btn-ghost btn-sm">🔗 Verificar cadeia</button>
+            <button id="auditRefresh" class="btn btn-ghost btn-sm">↻ Atualizar</button>
+          </div>
+        </div>
+        <div class="list">
+          <div class="card">
+            <div class="card-head">
+              <h2>Eventos registrados</h2>
+              <span class="rule-count" id="auditCount"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="feed-table">
+                <thead>
+                  <tr>
+                    <th>Data</th><th>Horário</th><th>Processo</th><th>Destino</th><th>Ação</th><th>Hash (prefixo)</th>
+                  </tr>
+                </thead>
+                <tbody id="auditBody">
+                  <tr><td colspan="6" class="empty">Carregando auditoria…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Inspetor de cabeçalhos (Header Diff Viewer) -->
+  <div id="inspector" class="inspector" hidden>
+    <div class="inspector-head">
+      <div class="inspector-title">
+        <h2>Header Inspector</h2>
+        <span id="inspectorMeta" class="inspector-meta"></span>
+      </div>
+      <button class="inspector-close" id="inspectorClose" aria-label="Fechar">✕</button>
+    </div>
+    <div class="inspector-body" id="inspectorBody"></div>
+  </div>
+
+  <!-- Tela de bloqueio por senha -->
+  <div id="lockOverlay" class="lock-overlay" hidden>
+    <div class="lock-card">
+      <svg class="lock-logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="1.6" d="M12 2 4 5v6c0 5.3 3.4 9.7 8 11 4.6-1.3 8-5.7 8-11V5l-8-3z"/>
+        <circle cx="12" cy="11.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path fill="none" stroke="currentColor" stroke-width="1.4" d="M9.8 16.5h4.4M12 16.5V14"/>
+      </svg>
+      <div class="lock-title" id="lockTitle">NullTunnel bloqueado</div>
+      <div class="lock-sub" id="lockSub">Digite a senha para acessar o dashboard.</div>
+      <form id="lockForm" class="lock-form" autocomplete="off">
+        <input id="lockPassword" class="input mono" type="password" placeholder="Senha" spellcheck="false" autocomplete="off">
+        <input id="lockPassword2" class="input mono" type="password" placeholder="Repita a senha" spellcheck="false" autocomplete="off" hidden>
+        <button id="lockSubmit" class="btn btn-primary btn-block" type="submit">Desbloquear</button>
+      </form>
+      <div id="lockError" class="lock-error"></div>
+      <div class="lock-note">O proxy continua higienizando o tráfego em segundo plano.</div>
+    </div>
+  </div>
+
+  <!-- Confirmação para ações destrutivas -->
+  <div id="confirmOverlay" class="confirm-overlay" hidden>
+    <div class="confirm-card">
+      <div class="confirm-title" id="confirmTitle">Confirmar ação</div>
+      <div class="confirm-msg" id="confirmMsg"></div>
+      <div class="confirm-actions">
+        <button id="confirmCancel" class="btn btn-ghost">Cancelar</button>
+        <button id="confirmOk" class="btn btn-danger">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

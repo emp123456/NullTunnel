@@ -1,0 +1,15 @@
+{
+  "name": "nulltunnel",
+  "version": "0.1.0",
+  "description": "NullTunnel — Local Traffic Sanitizer & Privacy Proxy (ecossistema Null)",
+  "type": "commonjs",
+  "license": "MIT",
+  "scripts": {
+    "daemon": "node engine/cli.js daemon",
+    "status": "node engine/cli.js status",
+    "stop": "node engine/cli.js stop",
+    "audit-verify": "node engine/cli.js audit-verify",
+    "start": "npm --prefix desktop start",
+    "desktop": "npm --prefix desktop install && npm --prefix desktop start"
+  }
+}
